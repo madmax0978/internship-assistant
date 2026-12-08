@@ -1,0 +1,14 @@
+{
+  "name": "Alex Martin",
+  "note": "Fictional student profile (no real personal data).",
+  "email": "alex.martin@example.com",
+  "school": "Engineering school, 5th year (Master's level, Bac+5 in progress)",
+  "education_level": 5,
+  "available_from": "2027-02-01",
+  "skills": ["python", "sql", "pandas", "machine learning", "statistics", "scikit-learn", "power bi", "git", "docker"],
+  "languages": ["français (langue maternelle)", "anglais (C1)"],
+  "experience": [
+    "Stage de 2 mois en analyse de données dans une PME de distribution (2025)",
+    "Projet d'école : prévision de la demande d'énergie avec scikit-learn (2026)"
+  ]
+}

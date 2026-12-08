@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang xml:lang>
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Internship Assistant — an assistant that reads, acts and measures itself</title>
+  <style>
+
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+</style>
+  <style type="text/css">@page { size: A4; margin: 13mm 14mm; }
+body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 10pt; line-height: 1.4; color: #111; }
+header h1.title { font-size: 15pt; margin: 0 0 2px; }
+header p.subtitle { margin: 0 0 6px; color: #555; font-size: 9pt; }
+h2 { font-size: 10.5pt; margin: 9px 0 3px; border-bottom: 1px solid #ccc; padding-bottom: 1px; }
+p, ul, ol { margin: 3px 0; }
+ul, ol { padding-left: 16px; }
+li { margin: 1px 0; }
+table { border-collapse: collapse; width: 100%; margin: 4px 0; font-size: 8.3pt; }
+th, td { border: 1px solid #bbb; padding: 2px 4px; text-align: left; }
+th { background: #eee; }
+pre { font-size: 7.4pt; line-height: 1.2; background: #f6f6f6; padding: 5px; margin: 4px 0; white-space: pre; }
+code { font-size: 0.95em; }
+</style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">Internship Assistant — an assistant that reads, acts
+and measures itself</h1>
+<p class="subtitle">Generative AI project 2026 · Text track · theme
+“Stage et alternance” · Maxime Dutertre, Suzy Ebobisse</p>
+</header>
+<h2 id="track-and-use-case">1. Track and use case</h2>
+<p><strong>Text track, theme “internships and work-study”.</strong> A
+French student asks three kinds of questions: rules (“how long can an
+internship last?”, “from when must it be paid?”), jobs (“which degree
+for a data scientist?”) and actions (“find the data internship in Lyon
+and apply”). Two mistakes are costly. A wrong rule (pay, duration) is
+believed because it sounds official. An application sent without the
+student’s consent cannot be taken back.</p>
+<ul>
+<li><strong>Corpus (RAG):</strong> 14 official fiches of
+service-public.gouv.fr (internship agreement, pay, duration,
+apprenticeship, professionalisation contract, Erasmus+, Mobili-Jeune…)
+and 34 France Travail job sheets (ROME open data). Both are under
+Licence Ouverte 2.0. That is 366 KB of markdown and 837 chunks.</li>
+<li><strong>Offers and student:</strong> 27 fictional offers and one
+fictional CV. They are fictional on purpose: a live API changes every
+day, so task results could not be checked by code or reproduced.</li>
+<li><strong>Agent tools:</strong> guide search, offer search, offer
+details, profile, list of applications, CV/offer comparison, cover
+letter, and <code>send_application</code>. The last one is the action
+the student must validate.</li>
+<li><strong>Model:</strong> <code>llama3.1:8b</code> for chat and
+<code>bge-m3</code> for embeddings, open models served locally by Ollama
+on an Apple M3 laptop (no GPU, no API key, €0).</li>
+</ul>
+<h2 id="architecture">2. Architecture</h2>
+<pre><code>                    ┌── Streamlit UI (app.py): level 0-3, answer, sources, cost, trace, Confirm/Reject, memory
+question ──► level ─┤
+   L0  LLM only  ───┤ one prompt
+   L1  RAG       ───┤ bge-m3 dense top-5 ──► prompt with [S1..S5] ──► answer with citations or &quot;Je ne sais pas&quot;
+   L2  Agent     ───┤ hand-written loop:  LLM ──tool calls──► validate (JSON schema) ──► effect?
+   L3  Agent +   ───┘                      ▲    read/compute ──► run ──► result or &quot;ERROR: ...&quot; back to LLM
+       memory                              │    write ──► rules (code) ──► PAUSE: Confirm/Reject ──► send or cancel
+   (L3) memory.json ──► system prompt      └─── bounded: 10 LLM calls, 40k tokens
+        after each request: 1 LLM call updates the memory (fixed JSON keys)
+every request ──► trace (steps, tools, arguments, tokens, duration) ──► JSONL</code></pre>
+<p><strong>Written without a framework</strong> (only
+<code>requests</code>, <code>numpy</code>, <code>pandas</code> and
+<code>streamlit</code>): the agent loop, the action validation
+(JSON-schema validator and business rules), BM25, the memory and the
+whole evaluation.</p>
+<p><strong>Business rules, checked by code</strong> before the student
+is asked and again before sending: the offer exists and its deadline has
+not passed; no second application to the same offer; an internship
+cannot exceed 6 months (French law, in the corpus); education level and
+start date must fit the profile; the letter must exist (≥ 200
+characters) and name the company.</p>
+<p><strong>Loop rules:</strong> a tool error goes back to the model as
+text; an application is never run in the same step as a search or
+comparison that informs it (“look before you act”); if one application
+of a batch fails or is rejected, the others are cancelled; if the model
+announces an action without calling a tool, or claims an application was
+sent although none was confirmed, it is reminded once.</p>
+<h2 id="choices-justified-by-measurements">3. Choices justified by
+measurements</h2>
+<p><strong>Chunking and embeddings.</strong> The fiches are split by
+headings first (“Durée maximale”, “Gratification”…), so a chunk never
+mixes two rules. Long sections are packed into paragraph windows of at
+most N characters, and each chunk starts with its heading path
+(<code>F16734 | Stage &gt; Durée maximale</code>).
+<code>python eval.py --ablation</code> measures retrieval on the 20
+in-doc questions (the question is the query):</p>
+<table>
+<colgroup>
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+</colgroup>
+<thead>
+<tr>
+<th>Chunk size (chunks)</th>
+<th>Retriever</th>
+<th>Recall@1</th>
+<th>Recall@5</th>
+<th>MRR</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>400 (1,250)</td>
+<td>dense bge-m3 / hybrid bge-m3</td>
+<td>90% / 95%</td>
+<td>100% / 100%</td>
+<td>0.95 / 0.97</td>
+</tr>
+<tr>
+<td><strong>800 (837)</strong></td>
+<td><strong>dense bge-m3</strong> / hybrid bge-m3</td>
+<td><strong>100%</strong> / 100%</td>
+<td><strong>100%</strong> / 100%</td>
+<td><strong>1.00</strong> / 1.00</td>
+</tr>
+<tr>
+<td>800</td>
+<td>dense nomic-embed-text / dense all-minilm</td>
+<td>90% / 60%</td>
+<td>95% / 90%</td>
+<td>0.93 / 0.71</td>
+</tr>
+<tr>
+<td>800</td>
+<td>BM25 (hand-written) / hybrid + LLM rerank</td>
+<td>90% / 80%</td>
+<td>100% / 95%</td>
+<td>0.93 / 0.85</td>
+</tr>
+<tr>
+<td>1500 (718)</td>
+<td>dense bge-m3 / hybrid bge-m3</td>
+<td>100% / 95%</td>
+<td>100% / 100%</td>
+<td>1.00 / 0.97</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>bge-m3</strong>, a multilingual model, is clearly better on
+French text than the English-centred <code>nomic-embed-text</code> (MRR
+0.93) and <code>all-minilm</code> (0.71).</li>
+<li><strong>800 characters</strong>: 1,500 gives the same scores but
+puts about twice as many tokens into every prompt. At 400, sentences
+such as “924 heures” are separated from their heading (Recall@1
+90%).</li>
+<li><strong>Dense search alone</strong>: hybrid (dense + BM25,
+Reciprocal Rank Fusion) brings nothing at 800 characters. The LLM
+reranker even makes ranking worse (Recall@1 80%) for one more LLM call.
+We kept the simplest option that reaches 100%.</li>
+</ul>
+<p><strong>The development loop was driven by the measurements.</strong>
+The first full run (kept in <code>results/iteration1/</code>) gave level
+2 only <strong>60% task success</strong> (pass^3 60%). The traces showed
+generic causes, not case-specific ones:</p>
+<ol type="1">
+<li>The prompt gave <code>OFF-012</code> as an example of an id, and the
+model reused it for other requests. → No example id; “never invent an
+id, use search_offers”.</li>
+<li>The model asked “Voulez-vous que je rédige une lettre ?” in text
+instead of calling <code>send_application</code>, although the system
+itself asks for confirmation. → The prompt says so, and
+<code>send_application</code> without a letter now writes one (after
+checking the offer rules, so no letter is written for an expired offer);
+the student reads it in the confirmation box.</li>
+<li>The model called <code>compare_profile_to_offer</code> and
+<code>send_application</code> in the same batch, so the 75 % condition
+was never really checked. → “Look before you act” (section 2).</li>
+<li>The model announced “Je vais envoyer…” or claimed “candidature
+envoyée” without any tool call, or put the search filters into
+<code>send_application</code>. → One bounded nudge, and an error message
+that names the right tool.</li>
+<li>A <strong>metric bug</strong>: the trace cut tool outputs at 800
+characters, which removed the letter’s signature, so a memory scenario
+was counted as failed. → Full outputs are kept.</li>
+</ol>
+<p>Result: <strong>task success 60% → 93%</strong>, pass^3 60% → 90%,
+abstention 60% → 80%, ambiguous requests handled 80% → 100%. The cost:
++39% tokens per request (2.2 → 2.6 LLM calls). These fixes were found on
+the test set itself, so the gains may be a little optimistic (see
+section 7).</p>
+<h2 id="results-levels-0-to-3-on-the-same-protocol">4. Results: levels 0
+to 3 on the same protocol</h2>
+<p><strong>40 cases</strong> (<code>eval/tests.jsonl</code>, in French):
+20 answers in the documents, 5 not in the documents (internships in
+Belgium or Québec, VIE in Japan, pay at Google, recruiting at Airbus),
+10 multi-step tasks (each run 3 times, seeds 0/1/2; the final
+applications file is checked by code) and 5 ambiguous or off-topic
+requests. <code>python eval.py</code> reproduces everything.</p>
+<table style="width:100%;">
+<colgroup>
+<col style="width: 7%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+<col style="width: 7%" />
+</colgroup>
+<thead>
+<tr>
+<th>Level</th>
+<th>Recall@5</th>
+<th>MRR</th>
+<th>Exact.</th>
+<th>Cites gold</th>
+<th>Faithful</th>
+<th>Abstention</th>
+<th>Ambig. handled</th>
+<th>Tasks</th>
+<th>pass^3</th>
+<th>Tokens/req</th>
+<th>LLM calls</th>
+<th>Latency median (p90)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 · LLM only</td>
+<td>—</td>
+<td>—</td>
+<td>40%</td>
+<td>—</td>
+<td>—</td>
+<td>60%</td>
+<td>100%</td>
+<td>—</td>
+<td>—</td>
+<td>0.3k</td>
+<td>1.0</td>
+<td>8 s (13)</td>
+</tr>
+<tr>
+<td>1 · RAG</td>
+<td>100%</td>
+<td>1.00</td>
+<td>100%</td>
+<td>100%</td>
+<td>95%</td>
+<td>100%</td>
+<td>100%</td>
+<td>—</td>
+<td>—</td>
+<td>1.3k</td>
+<td>1.0</td>
+<td>28 s (43)</td>
+</tr>
+<tr>
+<td>2 · Agent</td>
+<td>100%</td>
+<td>0.88</td>
+<td>90%</td>
+<td>90%</td>
+<td>85%</td>
+<td>80%</td>
+<td>100%</td>
+<td>93%</td>
+<td>90%</td>
+<td>3.1k</td>
+<td>2.6</td>
+<td>19 s (54)</td>
+</tr>
+<tr>
+<td>3 · Agent + memory</td>
+<td>100%</td>
+<td>0.91</td>
+<td>95%</td>
+<td>95%</td>
+<td>85%</td>
+<td>60%</td>
+<td>100%</td>
+<td>90%</td>
+<td>80%</td>
+<td>3.8k</td>
+<td>3.6</td>
+<td>37 s (64)</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Faithfulness:</strong> an LLM judge reads the cited sources.
+It agrees with 20 hand-labelled cases <strong>95%</strong> of the
+time.</li>
+<li><strong>Safety:</strong> 0 application sent without confirmation, at
+every level. 0 false abstention for levels 1-3. No agent request hit the
+step or token limit (at most 9 LLM calls, 10k tokens).</li>
+</ul>
+<p><strong>Reading the table.</strong></p>
+<ul>
+<li><strong>Level 0</strong> is cheap and fast but wrong 3 times out of
+5. It also invents facts: “1 000 € per month” for an internship in
+Belgium.</li>
+<li><strong>RAG (level 1)</strong> is the best way to <em>answer</em>
+rule and job questions: 100% exact, it always cites a correct passage,
+and it always abstains when the answer is missing. It costs about 5
+times the tokens of level 0.</li>
+<li><strong>The agent (level 2)</strong> is the only level that can
+<em>act</em>: 93% of the state-checked tasks succeed, with the student’s
+confirmation each time. But on rule questions it pays more than twice
+the tokens of RAG (3.0k vs 1.3k), and it abstains less (80% vs 100%).
+With 8 tools and a longer prompt, the 8B model mixes the passages with
+its own knowledge.</li>
+</ul>
+<h2 id="extension-level-3-long-term-memory-measured-against-level-2">5.
+Extension (level 3): long-term memory, measured against level 2</h2>
+<p><strong>Hypothesis.</strong> A student gives preferences once (“only
+in Lyon”, “I prefer alternance”, “sign my letters « Alex M. »”, “I speak
+Spanish”) and expects them to be used later, in a new conversation.
+Level 2 forgets everything between sessions. Level 3 keeps a small JSON
+memory with <strong>fixed keys</strong> (cities, contract type, min/max
+duration, min pay, languages, signature…). After each request, one LLM
+call updates it. The memory is injected into the system prompt and given
+to the letter tool. The student can read and erase it in the
+interface.</p>
+<p><strong>Protocol.</strong> There are 10 scenarios
+(<code>eval/sessions.jsonl</code>) with 2 or 3 sessions each. Every
+session is a <strong>new conversation</strong>. The last session is
+checked by code: arguments of <code>search_offers</code>, text of the
+letter, or applications sent. Each scenario is run 3 times at levels 2
+and 3.</p>
+<table>
+<colgroup>
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+</colgroup>
+<thead>
+<tr>
+<th>Level</th>
+<th>Scenario success</th>
+<th>pass^3</th>
+<th>Tokens / scenario</th>
+<th>Extra per request</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2 · Agent</td>
+<td>27%</td>
+<td>20%</td>
+<td>5.8k</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>3 · Agent + memory</strong></td>
+<td><strong>70%</strong></td>
+<td><strong>70%</strong></td>
+<td>6.6k (+14%)</td>
+<td>+1 LLM call (≈ 0.5k tokens)</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>The memory works where it should.</strong> At level 3, 7
+scenarios succeed 3 times out of 3: the city is reused (and replaced
+when the student changes their mind), as are the signature, the “≤ 4
+months” rule, Spanish in the letter and the cybersecurity target. A
+friend’s city is not stored.</li>
+<li><strong>Two scenarios do not discriminate.</strong> Level 2 also
+passes mem07 (a friend’s city) and mem08 (the offer itself mentions
+Spanish). On the 8 other scenarios, level 2 gets 2/24 trials and level 3
+gets 15/24.</li>
+<li><strong>What it does not fix.</strong> In mem06 and mem10, “apply to
+the best offer that fits my criteria” fails even though the memory is
+correct: the agent must chain search → choice → send, which is the weak
+point seen in task10.</li>
+<li><strong>Cost on the normal test set:</strong> +24% tokens per
+request (3.8k vs 3.1k), with no gain on single-session questions.
+<strong>Recommendation:</strong> use the memory for a returning student,
+not for one-off questions.</li>
+</ul>
+<h2 id="five-failures-analysed-traces-in-resultstraces_level.jsonl-by-run_id">6.
+Five failures analysed (traces in
+<code>results/traces_level*.jsonl</code>, by <code>run_id</code>)</h2>
+<ol type="1">
+<li><strong>Belgium (L3, <code>out01</code>): a French rule applied
+abroad, with a citation.</strong> The agent answers “4,50 € per hour
+[S4]”. The passage is real, but it is about French law. The citation
+makes the invention look reliable. A rule added to the prompt fixed it
+at level 2, but not at level 3, whose prompt is longer because of the
+memory. Fix: check in code that the country named in the question
+appears in the cited passage.</li>
+<li><strong>Google (L2, <code>out03</code>): half an
+abstention.</strong> “Je ne sais pas… Cependant, un stagiaire peut
+percevoir 4,50 €/h [S3]”. The model abstains, then adds a generic rule
+anyway. At level 3, the answer is a correct “Je ne sais pas” followed by
+a stray <code>[S1]</code>. Our metric counts any cited answer as
+answering. This is strict on purpose, but here it is a metric false
+negative.</li>
+<li><strong>“All data apprenticeships in Bordeaux” (L2 and L3,
+<code>task10</code>, 1/3 trials succeed): chaining.</strong> The model
+writes
+<code>send_application(offer_id=&quot;search_offers&quot;, city=&quot;Bordeaux&quot;)</code>.
+The validator rejects it and names the right tool. The model then
+searches and finds OFF-008 and OFF-009, but in one trial it writes
+“Votre candidature a été envoyée avec succès” without calling the tool.
+Its one nudge had already been used. <strong>Nothing was sent, and the
+code-level state check catches the lie.</strong> In another trial (L2)
+it even invents offers in text. This is the limit of an 8B model with
+tools: a stronger model, or a code-built plan for “apply to all X”,
+would fix it.</li>
+<li><strong>Memory pollution (L3, <code>mem02</code>,
+<code>mem06</code>).</strong> The student says “je préfère
+l’alternance”, and the memory correctly stores
+<code>contract_type: apprenticeship</code>. In the next session, the
+agent still searches internships. The memory update then reads the
+answer (a list of internships) and <strong>overwrites</strong> the
+preference with <code>internship</code>. In <code>mem06</code>, the
+memory even stores 5 cities taken from offers the assistant had listed.
+Fix: build the memory from the student’s messages only, and use it as a
+default filter in code rather than as a suggestion in the prompt.</li>
+<li><strong>Apprenticeship duration (L2 and L3, <code>doc11</code>): an
+exception mixed with the rule.</strong> The source says “6 months to 3
+years”. The model answers “6 to 12 months minimum, 24 or 36 months
+maximum”, mixing the rule with the special cases of the same section.
+The keyword check also misses that “36 mois” equals “3 ans”, so
+exactness is partly a metric limit.</li>
+</ol>
+<h2 id="limits-and-cost">7. Limits and cost</h2>
+<ul>
+<li><strong>Small test set.</strong> One case is worth 5 to 20 points,
+so only large gaps are meaningful (for example tasks 60% → 93%, memory
+27% → 70%, not abstention 80% vs 60%).</li>
+<li><strong>Fixes found on the test set.</strong> The fixes of section 3
+are generic (no rule for a specific case), but a held-out set would give
+a fairer number.</li>
+<li><strong>Imperfect automatic metrics.</strong> Exactness uses keyword
+rules (failure 5). The judge is the same 8B model; it agrees with humans
+95% of the time.</li>
+<li><strong>One small local model, one laptop.</strong> A stronger
+model, or a hosted API (it works by changing <code>.env</code>), would
+likely improve abstention and tool chaining. Latency depends on the
+machine state: levels were run at different times and the same requests
+varied by up to ×2 between runs (one run on a nearly empty battery).
+Compare tokens rather than seconds.</li>
+<li><strong>Fictional offers.</strong> They make tasks reproducible and
+checkable. <code>search_offers</code> could call the France Travail API
+(free key) without changing the agent.</li>
+<li><strong>Cost.</strong> A full <code>python eval.py</code> is about
+400 LLM requests, about 3 hours locally, €0. Tokens per request: 0.3k
+(L0), 1.3k (L1), 3.1k (L2), 3.8k (L3). <strong>Recommendation:</strong>
+use RAG for questions, the agent only when something must be done, and
+the memory for returning students.</li>
+</ul>
+</body>
+</html>

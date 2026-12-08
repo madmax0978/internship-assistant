@@ -1,0 +1,106 @@
+{
+  "cases": 20,
+  "agreement": 0.95,
+  "details": [
+    {
+      "id": "cal01",
+      "human": "SUPPORTED",
+      "judge": "SUPPORTED"
+    },
+    {
+      "id": "cal02",
+      "human": "UNSUPPORTED",
+      "judge": "UNSUPPORTED"
+    },
+    {
+      "id": "cal03",
+      "human": "SUPPORTED",
+      "judge": "SUPPORTED"
+    },
+    {
+      "id": "cal04",
+      "human": "UNSUPPORTED",
+      "judge": "UNSUPPORTED"
+    },
+    {
+      "id": "cal05",
+      "human": "SUPPORTED",
+      "judge": "SUPPORTED"
+    },
+    {
+      "id": "cal06",
+      "human": "UNSUPPORTED",
+      "judge": "UNSUPPORTED"
+    },
+    {
+      "id": "cal07",
+      "human": "SUPPORTED",
+      "judge": "SUPPORTED"
+    },
+    {
+      "id": "cal08",
+      "human": "UNSUPPORTED",
+      "judge": "UNSUPPORTED"
+    },
+    {
+      "id": "cal09",
+      "human": "SUPPORTED",
+      "judge": "SUPPORTED"
+    },
+    {
+      "id": "cal10",
+      "human": "UNSUPPORTED",
+      "judge": "UNSUPPORTED"
+    },
+    {
+      "id": "cal11",
+      "human": "SUPPORTED",
+      "judge": "SUPPORTED"
+    },
+    {
+      "id": "cal12",
+      "human": "UNSUPPORTED",
+      "judge": "SUPPORTED"
+    },
+    {
+      "id": "cal13",
+      "human": "SUPPORTED",
+      "judge": "SUPPORTED"
+    },
+    {
+      "id": "cal14",
+      "human": "UNSUPPORTED",
+      "judge": "UNSUPPORTED"
+    },
+    {
+      "id": "cal15",
+      "human": "SUPPORTED",
+      "judge": "SUPPORTED"
+    },
+    {
+      "id": "cal16",
+      "human": "UNSUPPORTED",
+      "judge": "UNSUPPORTED"
+    },
+    {
+      "id": "cal17",
+      "human": "SUPPORTED",
+      "judge": "SUPPORTED"
+    },
+    {
+      "id": "cal18",
+      "human": "UNSUPPORTED",
+      "judge": "UNSUPPORTED"
+    },
+    {
+      "id": "cal19",
+      "human": "SUPPORTED",
+      "judge": "SUPPORTED"
+    },
+    {
+      "id": "cal20",
+      "human": "UNSUPPORTED",
+      "judge": "UNSUPPORTED"
+    }
+  ]
+}
