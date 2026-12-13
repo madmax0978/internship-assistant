@@ -137,7 +137,7 @@ with chat_tab:
                 finish(new_result)
                 st.rerun()
 
-    question = st.chat_input("Posez une question sur les stages / l'alternance, ou demandez de postuler...",
+    question = st.chat_input("Ask a question about internships / work-study, or ask to apply...",
                              disabled=st.session_state.pending is not None)
     if question:
         past = history()
