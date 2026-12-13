@@ -6,6 +6,10 @@
     python eval.py --report-only    # rebuild the tables from results/*.jsonl (no LLM call)
     python eval.py --ablation       # retrieval study: chunk size x embedding model x dense/BM25/hybrid
 
+A full run takes about 3 hours on an Apple M3 laptop (Ollama); 16 GB of RAM recommended. With 8 GB of RAM the chat model does not
+fit in memory: requests become very slow and may hit REQUEST_TIMEOUT (see README, Quick start).
+`--report-only` needs no LLM and rebuilds results_table.md from the saved raw results.
+
 Outputs (folder results/):
     raw_level{N}.jsonl       one line per test case and trial (answer, metrics, tokens, latency)
     traces_level{N}.jsonl    full execution trace of every request

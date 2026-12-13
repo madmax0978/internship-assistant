@@ -23,17 +23,18 @@ vertical-align: middle;
 .display.math{display: block; text-align: center; margin: 0.5rem auto;}
 </style>
   <style type="text/css">@page { size: A4; margin: 13mm 14mm; }
-body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 10pt; line-height: 1.4; color: #111; }
-header h1.title { font-size: 15pt; margin: 0 0 2px; }
-header p.subtitle { margin: 0 0 6px; color: #555; font-size: 9pt; }
-h2 { font-size: 10.5pt; margin: 9px 0 3px; border-bottom: 1px solid #ccc; padding-bottom: 1px; }
+body { font-family: "Times New Roman", Times, serif; font-size: 11pt; line-height: 1.4; color: #111; }
+header h1.title { font-size: 17pt; margin: 0 0 2px; }
+header p.subtitle { margin: 0 0 6px; color: #555; font-size: 10pt; }
+h2 { font-size: 12.5pt; margin: 9px 0 3px; border-bottom: 1px solid #ccc; padding-bottom: 1px; }
 p, ul, ol { margin: 3px 0; }
 ul, ol { padding-left: 16px; }
 li { margin: 1px 0; }
-table { border-collapse: collapse; width: 100%; margin: 4px 0; font-size: 8.3pt; }
+table { border-collapse: collapse; width: 100%; margin: 4px 0; font-size: 9.2pt; }
 th, td { border: 1px solid #bbb; padding: 2px 4px; text-align: left; }
 th { background: #eee; }
-pre { font-size: 7.4pt; line-height: 1.2; background: #f6f6f6; padding: 5px; margin: 4px 0; white-space: pre; }
+td:first-child { white-space: nowrap; }
+pre { font-size: 7.8pt; line-height: 1.2; background: #f6f6f6; padding: 5px; margin: 4px 0; white-space: pre; }
 code { font-size: 0.95em; }
 </style>
 </head>
@@ -394,8 +395,7 @@ passes mem07 (a friend’s city) and mem08 (the offer itself mentions
 Spanish). On the 8 other scenarios, level 2 gets 2/24 trials and level 3
 gets 15/24.</li>
 <li><strong>What it does not fix.</strong> In mem06 and mem10, “apply to
-the best offer that fits my criteria” fails even though the memory is
-correct: the agent must chain search → choice → send, which is the weak
+the best offer that fits my criteria” fails even though the memory is correct in 5 of the 6 trials: the agent must chain search → choice → send, which is the weak
 point seen in task10.</li>
 <li><strong>Cost on the normal test set:</strong> +24% tokens per
 request (3.8k vs 3.1k), with no gain on single-session questions.
@@ -438,8 +438,7 @@ l’alternance”, and the memory correctly stores
 <code>contract_type: apprenticeship</code>. In the next session, the
 agent still searches internships. The memory update then reads the
 answer (a list of internships) and <strong>overwrites</strong> the
-preference with <code>internship</code>. In <code>mem06</code>, the
-memory even stores 5 cities taken from offers the assistant had listed.
+preference with <code>internship</code>. In one trial of <code>mem06</code>, the memory even stores 5 cities taken from offers the assistant had listed.
 Fix: build the memory from the student’s messages only, and use it as a
 default filter in code rather than as a suggestion in the prompt.</li>
 <li><strong>Apprenticeship duration (L2 and L3, <code>doc11</code>): an
