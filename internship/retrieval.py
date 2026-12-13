@@ -1,9 +1,10 @@
 """Search engines over the chunks.
 
-- DenseRetriever  : cosine similarity between embeddings (levels 1 and 2).
+- DenseRetriever  : cosine similarity between embeddings (levels 1, 2 and 3).
 - BM25Retriever   : classic keyword scoring, written by hand (no library).
 - HybridRetriever : dense + BM25 merged with Reciprocal Rank Fusion.
-- RerankedRetriever: hybrid top 10, then an LLM keeps and orders the relevant passages (level 3).
+- RerankedRetriever: hybrid top 10, then an LLM keeps and orders the relevant passages.
+                     Explored in the retrieval ablation only (`python eval.py --ablation`); not used by any level.
 
 Embeddings are cached on disk in index/ so they are computed only once.
 """
@@ -130,7 +131,7 @@ class HybridRetriever:
 
 
 class RerankedRetriever:
-    """Level 3: take the top `depth` passages of the hybrid search, then ask the LLM which ones
+    """Ablation only: take the top `depth` passages of the hybrid search, then ask the LLM which ones
     really help (listwise reranking, one LLM call). Irrelevant passages are dropped, so when the
     rules do not contain the answer the agent gets nothing instead of a misleading passage."""
 

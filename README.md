@@ -29,6 +29,11 @@ The interface, code and docs are in English. The documents are French official t
 
 Requirements: Python 3.10+ and [Ollama](https://ollama.com). Everything runs locally and for free, with no GPU and no API key.
 
+**Memory: 16 GB of RAM recommended.** `llama3.1:8b` needs about 5 GB and `bge-m3` about 1.2 GB. With 8 GB, the chat model
+does not fit in memory: Ollama swaps the two models at each agent step, one answer can take several minutes, and
+requests may stop with `Read timed out`. On such a machine, raise `REQUEST_TIMEOUT` in `.env` (e.g. 600), or use a
+smaller chat model (`CHAT_MODEL=llama3.2:3b`; the results will then differ from `results/`).
+
 ```bash
 # 1. models (one time)
 ollama pull llama3.1:8b          # chat model with tool calling
@@ -47,7 +52,7 @@ python -m pytest -q
 # 4. the interface
 streamlit run app.py
 
-# 5. reproduce all the results (about 3 hours on a laptop, Apple M3)
+# 5. reproduce all the results (about 3 hours on a laptop, Apple M3; see the memory note above)
 python eval.py
 ```
 
